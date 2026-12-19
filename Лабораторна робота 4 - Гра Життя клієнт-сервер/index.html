@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Гра «Життя» Конвея — ЛР 4</title>
+<style>
+  /* ================================================================
+     Дизайн-система: темна графітова тема, один приглушений
+     сталево-синій акцент, системні шрифти (працює без інтернету).
+     ================================================================ */
+  :root {
+    --bg: #101214;            /* фон сторінки */
+    --panel: #17191c;         /* картки */
+    --panel-2: #1d2024;       /* кнопки, поля */
+    --line: #2a2d32;          /* тонкі рамки */
+    --line-soft: #222529;
+    --text: #e4e6ea;
+    --muted: #8b919b;
+    --faint: #5e646d;
+    --accent: #7d9cc0;        /* приглушений сталево-синій */
+    --accent-strong: #93b0d0;
+    --accent-soft: rgba(125, 156, 192, 0.14);
+    --warn: #c2a46b;          /* приглушений пісочний */
+    --error: #c47a76;         /* приглушений червоний */
+    --ok: #7fa58a;            /* приглушений зелений */
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    min-height: 100vh; color: var(--text);
+    font-family: var(--sans); font-size: 14px; line-height: 1.45;
+    background: radial-gradient(1200px 500px at 50% -200px, #181b1f 0%, var(--bg) 70%);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- Верхня панель ---------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 10;
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: 0 28px; height: 64px;
+    background: rgba(16, 18, 20, 0.82); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .brand .mark {
+    width: 34px; height: 34px; border-radius: 9px; flex: none;
+    background: linear-gradient(160deg, #262b31, #1a1d21); border: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(3, 6px); grid-template-rows: repeat(3, 6px);
+    gap: 2px; place-content: center;
+  }
+  .brand .mark i { border-radius: 1.5px; background: #2f343b; }
+  .brand .mark i.on { background: var(--accent); }
+  .brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand .lab { color: var(--muted); font-size: 12.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topstats { display: flex; align-items: center; gap: 10px; }
+  .metric {
+    display: flex; flex-direction: column; justify-content: center;
+    min-width: 118px; height: 44px; padding: 4px 14px;
+    background: rgba(255, 255, 255, 0.025); border: 1px solid var(--line-soft); border-radius: 10px;
+  }
+  .metric small { color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .metric b { font-family: var(--mono); font-size: 18px; font-weight: 500; letter-spacing: -0.01em; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 13px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 500;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--muted);
+  }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .badge .running { display: none; }
+  body:has(#startButton.running) .badge { color: var(--accent-strong); border-color: rgba(125, 156, 192, 0.35); background: var(--accent-soft); }
+  body:has(#startButton.running) .badge::before { background: var(--accent-strong); box-shadow: 0 0 0 3px rgba(125, 156, 192, 0.18); }
+  body:has(#startButton.running) .badge .idle { display: none; }
+  body:has(#startButton.running) .badge .running { display: inline; }
+
+  /* ---------- Розкладка ---------- */
+  .workspace {
+    display: grid; grid-template-columns: minmax(0, 1fr) 332px; gap: 20px;
+    max-width: 1760px; margin: 0 auto; padding: 22px 28px 32px; align-items: start;
+  }
+  .column { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .sidebar { display: flex; flex-direction: column; gap: 16px; }
+  .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* ---------- Картки ---------- */
+  .card {
+    background: rgba(23, 25, 28, 0.78); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset, 0 10px 30px rgba(0, 0, 0, 0.22);
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 11px 16px; border-bottom: 1px solid var(--line-soft);
+  }
+  .card-head h2, .side-card h2 {
+    margin: 0; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted);
+  }
+  .card-head .meta { font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+  .side-card { padding: 15px 16px 16px; }
+  .side-card h2 { margin-bottom: 12px; }
+
+  /* ---------- Поле ---------- */
+  .board-body { padding: 16px; display: flex; justify-content: center; }
+  /* Розмір поля обмежено і шириною, і висотою вікна, пропорції зберігаються */
+  #canvas {
+    display: block; height: auto;
+    width: min(100%, 1472px, calc((100vh - 176px) * 1.6));
+    border-radius: 8px; border: 1px solid var(--line); cursor: crosshair;
+  }
+  body.lab-3 #canvas { width: min(100%, 1472px, calc((100vh - 492px) * 1.6)); }
+  body.lab-4 #canvas { width: min(100%, 1472px, calc((100vh - 480px) * 1.6)); }
+
+  /* ---------- Кнопки ---------- */
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 38px; padding: 0 12px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
+    font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.08s ease;
+  }
+  button:hover { background: #24282d; border-color: #3a3f46; }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid rgba(125, 156, 192, 0.55); outline-offset: 2px; }
+  button svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #10151b; font-weight: 600; }
+  button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+  button.primary.running { background: transparent; border-color: rgba(125, 156, 192, 0.55); color: var(--accent-strong); }
+  button.primary.running:hover { background: var(--accent-soft); }
+  button.primary .ico-pause, button.primary.running .ico-play { display: none; }
+  button.primary.running .ico-pause { display: block; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { background: rgba(255, 255, 255, 0.04); color: var(--text); }
+  button.wide { width: 100%; }
+
+  /* ---------- Повзунок ---------- */
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 13px; }
+  label { color: var(--muted); white-space: nowrap; }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, var(--accent) 0 var(--p, 31%), #2c3036 var(--p, 31%) 100%);
+    outline: none; cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: #e6e8eb; border: 3px solid #1a1d21; box-shadow: 0 0 0 1px #4a5058, 0 1px 3px rgba(0,0,0,.5);
+    transition: box-shadow 0.15s ease;
+  }
+  input[type=range]:hover::-webkit-slider-thumb { box-shadow: 0 0 0 1px var(--accent), 0 0 0 5px rgba(125, 156, 192, 0.15); }
+  .speed-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); min-width: 52px; text-align: right; }
+  .speed-value::after { content: " /с"; color: var(--muted); }
+
+  /* ---------- Списки вибору ---------- */
+  select {
+    flex: 1; min-width: 0; max-width: 196px; height: 34px; padding: 0 30px 0 10px;
+    font: inherit; font-size: 13px; color: var(--text);
+    background: var(--panel-2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b919b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 10px center;
+    border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+    -webkit-appearance: none; appearance: none; transition: border-color 0.15s ease;
+  }
+  select:hover { border-color: #3a3f46; }
+  select:focus-visible { outline: 2px solid rgba(125, 156, 192, 0.55); outline-offset: 1px; }
+  option { background: #1d2024; }
+
+  /* ---------- Підказки ---------- */
+  .rule-line { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+  .rule-line::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .hint { color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+  .hint b { color: var(--text); font-weight: 500; font-family: var(--mono); font-size: 12px; }
+  .hint + .hint { margin-top: 6px; }
+
+  /* ---------- Повідомлення ---------- */
+  #message {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: none; padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    background: rgba(29, 32, 36, 0.96); color: var(--text);
+    border: 1px solid rgba(196, 122, 118, 0.55); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+  #message::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--error); margin-right: 9px; vertical-align: 1px; }
+  #message.good { border-color: rgba(127, 165, 138, 0.55); }
+  #message.good::before { background: var(--ok); }
+
+  /* ---------- Журнал ---------- */
+  #log {
+    font-family: var(--mono); font-size: 12px; line-height: 1.7; height: 232px; overflow-y: auto;
+    padding: 10px 6px 10px 0; background: #131517; border-radius: 0 0 13px 13px;
+    scrollbar-width: thin; scrollbar-color: #33383f transparent;
+  }
+  #log div { white-space: pre-wrap; color: #b3b9c2; padding: 0 14px 0 12px; border-left: 2px solid transparent; }
+  #log div:hover { background: rgba(255, 255, 255, 0.025); }
+  #log .WARNING { color: var(--warn); border-left-color: var(--warn); }
+  #log .ERROR { color: var(--error); border-left-color: var(--error); }
+
+  /* ---------- Запит / відповідь (ЛР 4) ---------- */
+  .trip { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding: 14px 16px 16px; }
+  .trip small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 6px; }
+  pre {
+    margin: 0; min-height: 118px; padding: 11px 13px; border-radius: 9px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.6; color: #c9ced5;
+    background: #131517; border: 1px solid var(--line-soft);
+    white-space: pre-wrap; word-break: break-all;
+  }
+  #lastRequest { border-left: 2px solid rgba(125, 156, 192, 0.7); }
+  #lastResponse { border-left: 2px solid rgba(127, 165, 138, 0.7); }
+  pre .code { display: inline-block; padding: 0 6px; border-radius: 5px; font-size: 11px; margin-right: 8px; }
+  pre .code.ok { color: var(--ok); background: rgba(127, 165, 138, 0.12); }
+  pre .code.bad { color: var(--error); background: rgba(196, 122, 118, 0.12); }
+
+  /* ---------- Графік (ЛР 4) ---------- */
+  #chart { display: block; width: 100%; height: auto; cursor: default; background: #131517; border-radius: 0 0 13px 13px; }
+  .analysis { margin-top: 12px; padding: 10px 12px; border-radius: 9px; background: #131517; border: 1px solid var(--line-soft);
+              font-size: 12.5px; color: var(--accent-strong); line-height: 1.5; }
+
+  /* ---------- Адаптивність ---------- */
+  @media (min-width: 2200px) {
+    .topbar { height: 72px; padding: 0 40px; }
+    .workspace { grid-template-columns: minmax(0, 1fr) 380px; max-width: 2360px; padding: 28px 40px 40px; gap: 24px; }
+    .column, .panels { gap: 24px; }
+    #canvas { width: min(100%, 1920px, calc((100vh - 200px) * 1.6)); }
+    body.lab-3 #canvas { width: min(100%, 1920px, calc((100vh - 586px) * 1.6)); }
+    body.lab-4 #canvas { width: min(100%, 1920px, calc((100vh - 560px) * 1.6)); }
+    body { font-size: 15px; }
+    .brand h1 { font-size: 18px; }
+    .metric b { font-size: 20px; }
+    button { height: 40px; font-size: 14px; }
+    #log { height: 300px; }
+  }
+  @media (max-width: 1100px) {
+    .workspace { grid-template-columns: 1fr; }
+    .panels { grid-template-columns: 1fr; }
+    .sidebar { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body class="lab-4">
+
+<!-- Верхня панель: назва, статистика і стан симуляції -->
+<header class="topbar">
+  <div class="brand">
+    <div class="mark" aria-hidden="true">
+      <i></i><i class="on"></i><i></i>
+      <i></i><i></i><i class="on"></i>
+      <i class="on"></i><i class="on"></i><i class="on"></i>
+    </div>
+    <div>
+      <h1>Гра «Життя» Конвея</h1>
+      <div class="lab">Лабораторна робота 4 · клієнт-сервер: JSON-запити між браузером і сервером на C++</div>
+    </div>
+  </div>
+  <div class="topstats">
+    <div class="metric"><small>Покоління</small><b id="generation">0</b></div>
+    <div class="metric"><small>Живих клітинок</small><b id="alive">0</b></div>
+    <div class="badge"><span class="idle">Пауза</span><span class="running">Симуляція йде</span></div>
+  </div>
+</header>
+
+<main class="workspace">
+  <div class="column">
+    <!-- Поле гри -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Поле</h2>
+        <span class="meta">64 × 40 · краї обмежені</span>
+      </div>
+      <div class="board-body"><canvas id="canvas"></canvas></div>
+    </section>
+    <!-- Останній запит і відповідь -->
+    <section class="card">
+      <div class="card-head"><h2>Останній запит і відповідь</h2><span class="meta">HTTP · JSON</span></div>
+      <div class="trip">
+        <div><small>Запит: браузер → сервер</small><pre id="lastRequest">—</pre></div>
+        <div><small>Відповідь: сервер → браузер</small><pre id="lastResponse">—</pre></div>
+      </div>
+    </section>
+    <div class="panels">
+      <section class="card">
+        <div class="card-head"><h2>Населення</h2><span class="meta">останні 100 поколінь</span></div>
+        <canvas id="chart" width="640" height="232"></canvas>
+      </section>
+      <section class="card">
+        <div class="card-head"><h2>Журнал подій</h2><span class="meta">life.log</span></div>
+        <div id="log"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Бічна панель керування -->
+  <aside class="sidebar">
+    <section class="card side-card">
+      <h2>Керування</h2>
+      <div class="buttons">
+        <button class="primary" id="startButton" onclick="startOrPause()"><svg class="ico-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg><svg class="ico-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span class="label">Старт</span></button>
+        <button onclick="callServer('/api/step', { count: 1 })"><svg viewBox="0 0 24 24"><path d="M6 5v14l10-7z"/><path d="M18 5v14"/></svg>Крок</button>
+        <button onclick="callServer('/api/random', { density: 25 })"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor"/></svg>Випадково</button>
+        <button class="ghost" onclick="callServer('/api/clear', {})"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6.5 7l1 12.5h9L17.5 7"/></svg>Очистити</button>
+        <button onclick="saveField()"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 19.5h15"/></svg>Зберегти</button>
+        <button onclick="loadFieldFromFile()"><svg viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 19.5h15"/></svg>Завантажити</button>
+      </div>
+      <div class="row">
+        <label for="speed">Швидкість</label>
+        <input type="range" id="speed" min="1" max="30" value="10">
+        <span class="speed-value" id="speedText">10</span>
+      </div>
+    </section>
+    <section class="card side-card">
+      <h2>Правило та фігури</h2>
+      <div class="row" style="margin-top:0">
+        <label for="rule">Правило</label>
+        <select id="rule" onchange="callServer('/api/rule', { rule: this.value })">
+          <option value="classic">Класичне Життя (B3/S23)</option>
+          <option value="highlife">HighLife (B36/S23)</option>
+          <option value="seeds">Насіння (B2/S)</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="tool">Клік ставить</label>
+        <select id="tool">
+          <option value="cell">Одну клітинку</option>
+          <option value="glider">Глайдер</option>
+          <option value="blinker">Блінкер</option>
+          <option value="gun">Гармату Госпера</option>
+        </select>
+      </div>
+      <div class="rule-line" id="ruleName" style="margin-top:12px"></div>
+    </section>
+    <section class="card side-card hint">
+      <h2>Як грати</h2>
+      <div class="hint">Клікніть по полю, щоб змінити клітинку або поставити вибрану фігуру.</div>
+      <div class="hint">«Зберегти» записує поле у файл <b>field.txt</b>, «Завантажити» читає його назад.</div>
+    </section>
+    <section class="card side-card">
+      <h2>Аналіз на сервері</h2>
+      <button class="wide" onclick="analyzeField()"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>Коли поле стабілізується?</button>
+      <div class="analysis" id="analysis">Сервер прорахує до 500 поколінь наперед на копії поля.</div>
+    </section>
+  </aside>
+</main>
+<div id="message"></div>
+
+<script>
+// ---------------------------------------------------------------------
+//  Малювання поля на <canvas>
+// ---------------------------------------------------------------------
+const CELL_SIZE = 14;   // розмір однієї клітинки в пікселях
+const canvas = document.getElementById('canvas');
+const painter = canvas.getContext('2d');
+
+// Малює все поле: темний фон, тонку сітку і живі клітинки приглушеного сталевого кольору.
+function drawField(field) {
+  canvas.width = field.width * CELL_SIZE;
+  canvas.height = field.height * CELL_SIZE;
+  painter.fillStyle = '#131517';
+  painter.fillRect(0, 0, canvas.width, canvas.height);
+  drawGrid(field.width, field.height);
+  painter.fillStyle = '#86a6c8';
+  for (let i = 0; i < field.cells.length; i++) {
+    if (field.cells[i] === '1') {
+      const x = i % field.width;
+      const y = Math.floor(i / field.width);
+      painter.fillRect(x * CELL_SIZE + 2, y * CELL_SIZE + 2, CELL_SIZE - 3, CELL_SIZE - 3);
+    }
+  }
+}
+
+// Малює тонкі лінії сітки між клітинками.
+function drawGrid(width, height) {
+  painter.strokeStyle = 'rgba(255,255,255,0.045)';
+  painter.beginPath();
+  for (let x = 0; x <= width; x++) {
+    painter.moveTo(x * CELL_SIZE + 0.5, 0);
+    painter.lineTo(x * CELL_SIZE + 0.5, canvas.height);
+  }
+  for (let y = 0; y <= height; y++) {
+    painter.moveTo(0, y * CELL_SIZE + 0.5);
+    painter.lineTo(canvas.width, y * CELL_SIZE + 0.5);
+  }
+  painter.stroke();
+}
+
+// Перетворює місце кліку мишкою на номер клітинки (x, y).
+function cellUnderMouse(event) {
+  const box = canvas.getBoundingClientRect();
+  const scale = canvas.width / box.width;
+  const x = Math.floor((event.clientX - box.left) * scale / CELL_SIZE);
+  const y = Math.floor((event.clientY - box.top) * scale / CELL_SIZE);
+  return { x: x, y: y };
+}
+
+// Показує коротке повідомлення внизу екрана на 2,5 секунди.
+function showMessage(text, isGood) {
+  const box = document.getElementById('message');
+  box.textContent = text;
+  box.className = isGood ? 'good' : '';
+  box.style.display = 'block';
+  setTimeout(function () { box.style.display = 'none'; }, 2500);
+}
+
+// ---------------------------------------------------------------------
+//  Розмова з сервером (клієнт-сервер).
+//  Уся логіка гри — на сервері (main.cpp). Сторінка лише:
+//    1) надсилає запит у форматі JSON,
+//    2) отримує відповідь у форматі JSON,
+//    3) малює її.
+// ---------------------------------------------------------------------
+
+// Головна функція зв'язку: надсилає POST-запит з JSON і повертає відповідь.
+// Якщо сервер повернув помилку — показує її і повертає null.
+async function callServer(address, data) {
+  const requestText = JSON.stringify(data);
+  try {
+    const response = await fetch(address, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: requestText
+    });
+    const answer = await response.json();
+    showRoundTrip(address, requestText, response.status, answer);
+    updateSidePanels();
+    if (!response.ok) {
+      showMessage(answer.error);
+      return null;
+    }
+    if (answer.cells) showField(answer);   // якщо у відповіді є поле — малюємо його
+    return answer;
+  } catch (problem) {
+    showMessage('Немає зв\'язку з сервером. Програма запущена?');
+    stopRunning();
+    return null;
+  }
+}
+
+// Показує на сторінці поле, яке прийшло від сервера.
+function showField(field) {
+  drawField(field);
+  document.getElementById('generation').textContent = field.generation;
+  document.getElementById('alive').textContent = field.alive;
+  document.getElementById('ruleName').textContent = field.rule;
+  document.getElementById('rule').value = field.ruleId;
+}
+
+// Панель "Останній запит і відповідь": видно весь шлях даних.
+// Довгий рядок клітинок скорочуємо, щоб він не займав увесь екран.
+function showRoundTrip(address, requestText, status, answer) {
+  const shortAnswer = Object.assign({}, answer);
+  if (shortAnswer.cells) shortAnswer.cells = shortAnswer.cells.slice(0, 40) + '… (' + answer.cells.length + ' символів)';
+  document.getElementById('lastRequest').textContent = 'POST ' + address + '\n' + requestText;
+  document.getElementById('lastResponse').textContent = 'Код ' + status + '\n' + JSON.stringify(shortAnswer, null, 1);
+}
+
+// Оновлює журнал і графік. Ці службові запити НЕ показуємо в панелі,
+// щоб там залишався запит, який зробив користувач.
+async function updateSidePanels() {
+  const logResponse = await fetch('/api/log', { method: 'POST', body: '{}' });
+  showLog((await logResponse.json()).lines);
+  const historyResponse = await fetch('/api/history', { method: 'POST', body: '{}' });
+  drawChart((await historyResponse.json()).population);
+}
+
+// Показує записи журналу; WARNING — жовтим, ERROR — червоним.
+function showLog(lines) {
+  const panel = document.getElementById('log');
+  panel.innerHTML = '';
+  for (const line of lines) {
+    const row = document.createElement('div');
+    row.textContent = line;
+    if (line.includes('[WARNING]')) row.className = 'WARNING';
+    if (line.includes('[ERROR]')) row.className = 'ERROR';
+    panel.appendChild(row);
+  }
+  panel.scrollTop = panel.scrollHeight;
+}
+
+// Малює графік населення: по горизонталі — покоління, по вертикалі — живі клітинки.
+function drawChart(population) {
+  const chart = document.getElementById('chart');
+  const pen = chart.getContext('2d');
+  pen.fillStyle = '#131517';
+  pen.fillRect(0, 0, chart.width, chart.height);
+  const biggest = Math.max(1, Math.max.apply(null, population));
+  pen.strokeStyle = '#86a6c8';
+  pen.lineWidth = 2;
+  pen.beginPath();
+  for (let i = 0; i < population.length; i++) {
+    const x = 10 + i * (chart.width - 20) / 99;
+    const y = chart.height - 10 - population[i] / biggest * (chart.height - 30);
+    if (i === 0) pen.moveTo(x, y); else pen.lineTo(x, y);
+  }
+  pen.stroke();
+  pen.fillStyle = '#8b919b';
+  pen.font = '12px system-ui, Segoe UI, sans-serif';
+  pen.fillText('макс. ' + biggest + ' живих', 10, 16);
+}
+
+// Кнопки "Зберегти" і "Завантажити".
+async function saveField() {
+  const answer = await callServer('/api/save', {});
+  if (answer) showMessage('Поле збережено у field.txt', true);
+}
+
+async function loadFieldFromFile() {
+  await callServer('/api/load', {});
+}
+
+// Кнопка "Коли поле стабілізується?" — сервер рахує, сторінка лише показує текст.
+async function analyzeField() {
+  const answer = await callServer('/api/analyze', { maxGenerations: 500 });
+  if (answer) document.getElementById('analysis').textContent = answer.text;
+}
+
+// Клік по полю: перемикаємо клітинку або ставимо вибрану фігуру.
+canvas.addEventListener('click', function (event) {
+  const cell = cellUnderMouse(event);
+  const tool = document.getElementById('tool').value;
+  if (tool === 'cell') {
+    callServer('/api/toggle', { x: cell.x, y: cell.y });
+  } else {
+    callServer('/api/pattern', { pattern: tool, x: cell.x, y: cell.y });
+  }
+});
+
+// ---------------------------------------------------------------------
+//  Автоматичний запуск: крок -> пауза -> крок -> ...
+// ---------------------------------------------------------------------
+let isRunning = false;
+
+function startOrPause() {
+  if (isRunning) {
+    stopRunning();
+  } else {
+    isRunning = true;
+    document.querySelector('#startButton .label').textContent = 'Пауза';
+    document.getElementById('startButton').classList.add('running');
+    runNextStep();
+  }
+}
+
+function stopRunning() {
+  isRunning = false;
+  document.querySelector('#startButton .label').textContent = 'Старт';
+  document.getElementById('startButton').classList.remove('running');
+}
+
+// Робить крок і через паузу (залежно від швидкості) викликає себе знову.
+async function runNextStep() {
+  if (!isRunning) return;
+  await callServer('/api/step', { count: 1 });
+  const stepsPerSecond = document.getElementById('speed').value;
+  setTimeout(runNextStep, 1000 / stepsPerSecond);
+}
+
+// Під час відкриття сторінки просимо в сервера поточний стан.
+callServer('/api/state', {});
+
+// Показує біля повзунка вибрану швидкість (лише текст на сторінці).
+document.getElementById('speed').addEventListener('input', function () {
+  document.getElementById('speedText').textContent = this.value;
+});
+</script>
+</body>
+</html>
